@@ -7,7 +7,7 @@ import type { Movement, MovementKind } from "@/lib/store/types";
 import { useMovementData } from "@/lib/store/useMovementData";
 import { useMovementLogger } from "@/lib/store/useMovementLogger";
 import { avgDaily, formatWeekLabel, getWeekStart, weekProgress } from "@/lib/week";
-import { goalForWeek, movementStatus } from "@/lib/goals";
+import { averageShare, goalForWeek, goalShare, movementStatus, paceLabel } from "@/lib/goals";
 import {
   KINDS,
   GOAL_UNITS,
@@ -49,16 +49,15 @@ export function MovementDashboardClient() {
   // Moves with a goal are logged from their goal display; the rest from the list below.
   const withGoals = movements.filter((movement) => movement.goal);
   const withoutGoals = movements.filter((movement) => !movement.goal);
-  // Overall progress: each goal's share done (capped at 100%), averaged so every goal
-  // counts the same whether it's in reps or minutes.
+  // Progress across all moves with a goal, each counting the same whether it's in reps or minutes.
   const overall =
     withGoals.length === 0
       ? null
-      : withGoals.reduce((sum, movement) => {
-          const target = goalForWeek(movement.goal!, weekStart);
-          const done = totals.get(movement.id) ?? 0;
-          return sum + (target > 0 ? Math.min(done / target, 1) : 1);
-        }, 0) / withGoals.length;
+      : averageShare(
+          withGoals.map((movement) =>
+            goalShare(totals.get(movement.id) ?? 0, goalForWeek(movement.goal!, weekStart))
+          )
+        );
   const goalsComplete = withGoals.filter(
     (movement) => (totals.get(movement.id) ?? 0) >= goalForWeek(movement.goal!, weekStart)
   ).length;
@@ -89,7 +88,7 @@ export function MovementDashboardClient() {
           <WeekProgressBar fraction={progress} />
           {overall !== null && (
             <GoalBar
-              label="All goals"
+              label="All movements"
               hint={`${goalsComplete} of ${withGoals.length} complete`}
               emptyLabel="No goals set"
               consumed={overall}
@@ -97,7 +96,7 @@ export function MovementDashboardClient() {
               unit=""
               progress={progress}
               status={movementStatus(overall, 1, progress)}
-              valueLabel={`${Math.round(overall * 100)}%`}
+              valueLabel={paceLabel(overall, progress)}
             />
           )}
           {KINDS.map((kind) => {

@@ -50,3 +50,22 @@ export function proteinStatus(consumed: number, weeklyGoal: number, progress: nu
 
 /** Movement goals are targets too, judged the same way as protein. */
 export const movementStatus = proteinStatus;
+
+/** How much of one target is done, 0..1: going past it doesn't count extra. */
+export function goalShare(done: number, target: number): number {
+  return target > 0 ? Math.min(done / target, 1) : 1;
+}
+
+/**
+ * Progress across several goals: each goal's share done (see `goalShare`),
+ * averaged so every goal counts the same whatever its unit. Every
+ * "All …" bar uses this, so a section's bar matches its part of the overall bar.
+ */
+export function averageShare(shares: number[]): number {
+  return shares.length === 0 ? 0 : shares.reduce((a, b) => a + b, 0) / shares.length;
+}
+
+/** "40% done · 52% of week gone", the text on the right of an "All …" bar. */
+export function paceLabel(done: number, progress: number): string {
+  return `${Math.round(done * 100)}% done · ${Math.round(progress * 100)}% of week gone`;
+}

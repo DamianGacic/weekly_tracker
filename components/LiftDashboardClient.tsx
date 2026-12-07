@@ -7,7 +7,7 @@ import { formatWeekLabel, getWeekStart, weekProgress } from "@/lib/week";
 import { goalProgress, goalSetCount, setsByLift } from "@/lib/lifts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { GoalBar, WeekProgressBar } from "@/components/WeekBars";
-import { movementStatus } from "@/lib/goals";
+import { averageShare, goalShare, movementStatus, paceLabel } from "@/lib/goals";
 import { MovementStat } from "@/components/MovementDashboardClient";
 import { LiftDialog } from "@/components/LiftDialog";
 import { LiftWeekEditor } from "@/components/LiftWeekEditor";
@@ -28,13 +28,17 @@ export function LiftDashboardClient() {
   let goalDone = 0;
   let goalTotal = 0;
   let goalsComplete = 0;
+  const shares: number[] = [];
   for (const lift of withGoals) {
     const done = goalProgress(lift.goal, byLift.get(lift.id) ?? []).reduce((sum, n) => sum + n, 0);
     const total = goalSetCount(lift.goal);
     goalDone += done;
     goalTotal += total;
+    shares.push(goalShare(done, total));
     if (done === total) goalsComplete += 1;
   }
+  // Each lift counts the same, like All movements and the overall bar.
+  const overall = averageShare(shares);
 
   if (loading) {
     return <p className="text-sm text-muted-foreground">Loading…</p>;
@@ -52,14 +56,15 @@ export function LiftDashboardClient() {
           <WeekProgressBar fraction={progress} />
           {goalTotal > 0 && (
             <GoalBar
-              label="All goals"
+              label="All lifts"
               hint={`${goalsComplete} of ${withGoals.length} complete`}
               emptyLabel="No goals set"
-              consumed={goalDone}
-              target={goalTotal}
-              unit=" sets"
+              consumed={overall}
+              target={1}
+              unit=""
               progress={progress}
-              status={movementStatus(goalDone, goalTotal, progress)}
+              status={movementStatus(overall, 1, progress)}
+              valueLabel={paceLabel(overall, progress)}
             />
           )}
         </CardHeader>

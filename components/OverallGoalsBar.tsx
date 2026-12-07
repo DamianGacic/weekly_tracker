@@ -5,7 +5,7 @@ import { Target } from "lucide-react";
 import type { DataStore } from "@/lib/store/types";
 import { useAuth, storeFor, STORE_CHANGE_EVENT } from "@/lib/store/AuthProvider";
 import { getWeekStart, weekProgress } from "@/lib/week";
-import { goalForWeek, movementStatus } from "@/lib/goals";
+import { averageShare, goalForWeek, goalShare, movementStatus, paceLabel } from "@/lib/goals";
 import { addMacros, portionsByItem, sumMacros } from "@/lib/macros";
 import { totalsByMovement } from "@/lib/movement";
 import { goalProgress, goalSetCount, setsByLift } from "@/lib/lifts";
@@ -94,7 +94,7 @@ async function loadGoalShares(store: DataStore, weekStart: Date): Promise<GoalSh
     ]);
 
   const shares: GoalShare[] = [];
-  const share = (done: number, target: number) => (target > 0 ? Math.min(done / target, 1) : 1);
+  const share = goalShare;
 
   if (goals.protein) {
     const weekLogs = logs.filter((log) => inWeek(log.consumed_at));
@@ -157,14 +157,14 @@ export function OverallGoalsBar() {
 
   if (!on || !shares || shares.length === 0) return null;
 
-  const overall = shares.reduce((sum, s) => sum + s.fraction, 0) / shares.length;
+  const overall = averageShare(shares.map((s) => s.fraction));
   const complete = shares.filter((s) => s.fraction >= 1).length;
   const progress = weekProgress(weekStart, new Date());
   const sections = (["Protein", "Movement", "Lifts"] as const)
     .map((section) => {
       const own = shares.filter((s) => s.section === section);
       if (own.length === 0) return null;
-      const pct = Math.round((own.reduce((sum, s) => sum + s.fraction, 0) / own.length) * 100);
+      const pct = Math.round(averageShare(own.map((s) => s.fraction)) * 100);
       return `${section} ${pct}%`;
     })
     .filter(Boolean);
@@ -180,7 +180,7 @@ export function OverallGoalsBar() {
         unit=""
         progress={progress}
         status={movementStatus(overall, 1, progress)}
-        valueLabel={`${Math.round(overall * 100)}%`}
+        valueLabel={paceLabel(overall, progress)}
       />
       <p className="mt-1 text-[11px] text-muted-foreground">{sections.join(" · ")}</p>
     </div>

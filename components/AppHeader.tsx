@@ -31,6 +31,7 @@ const NAV_LINKS: Record<Section, { key: Tab; href: string; label: string }[]> = 
     { key: "list", href: "/habits/list", label: "Your habits" },
     { key: "history", href: "/habits/history", label: "History" },
   ],
+  calendar: [{ key: "week", href: "/calendar", label: "Calendar" }],
 };
 
 export function AppHeader({ section, tab }: { section: Section; tab: Tab }) {

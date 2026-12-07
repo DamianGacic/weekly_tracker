@@ -4,6 +4,7 @@ import {
   clearLocalData,
   clearLocalGoals,
   clearLocalLifts,
+  clearLocalEvents,
   clearLocalHabits,
   clearLocalMovements,
   clearLocalNotes,
@@ -142,6 +143,25 @@ async function migrateLocalHabitsToRemote(): Promise<void> {
 }
 
 /**
+ * Appointments made while signed out are uploaded only if the account has no
+ * appointments yet, so signing in on a second device can't duplicate them.
+ */
+async function migrateLocalEventsToRemote(): Promise<void> {
+  const localEvents = await localStore.listEvents();
+  if (localEvents.length === 0) return;
+
+  try {
+    if ((await remoteStore.listEvents()).length > 0) return;
+    for (const { title, day, start, end, notes } of localEvents) {
+      await remoteStore.createEvent({ title, day, start, end, notes });
+    }
+    clearLocalEvents();
+  } catch (err) {
+    console.error("Failed to migrate appointments to Supabase:", err);
+  }
+}
+
+/**
  * Week notes written while signed out are uploaded for weeks the account has
  * no note for yet; a week that already has one keeps it.
  */
@@ -193,6 +213,7 @@ export async function migrateLocalDataToRemote(): Promise<void> {
   await migrateLocalRawMacrosToRemote();
   await migrateLocalLiftsToRemote();
   await migrateLocalHabitsToRemote();
+  await migrateLocalEventsToRemote();
 
   const supabase = createClient();
 

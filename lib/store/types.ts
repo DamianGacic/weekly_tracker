@@ -135,6 +135,22 @@ export type HabitCheck = {
   auto: boolean;
 };
 
+/** An appointment in the Calendar section, on one day. */
+export type CalendarEvent = {
+  id: string;
+  title: string;
+  /** Local calendar date as "YYYY-MM-DD" (see `localDateKey`). */
+  day: string;
+  /** "HH:MM", or null for an all-day event. */
+  start: string | null;
+  /** "HH:MM" after `start`; null for an all-day event. */
+  end: string | null;
+  notes: string;
+  created_at: string;
+};
+
+export type CalendarEventInput = Omit<CalendarEvent, "id" | "created_at">;
+
 export interface DataStore {
   listItems(): Promise<Item[]>;
   listLogs(): Promise<LogEntry[]>;
@@ -186,4 +202,8 @@ export interface DataStore {
   addHabitChecks(checks: HabitCheck[]): Promise<void>;
   /** Removes the checks of all `habitIds` on `day` at once. */
   removeHabitChecks(day: string, habitIds: string[]): Promise<void>;
+  listEvents(): Promise<CalendarEvent[]>;
+  createEvent(input: CalendarEventInput): Promise<CalendarEvent>;
+  updateEvent(eventId: string, input: CalendarEventInput): Promise<CalendarEvent>;
+  deleteEvent(eventId: string): Promise<void>;
 }

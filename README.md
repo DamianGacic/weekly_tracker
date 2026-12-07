@@ -34,11 +34,12 @@ away, no Supabase project required. Data lives in `localStorage` until you sign 
    [`supabase/migrations/0004_week_notes.sql`](supabase/migrations/0004_week_notes.sql),
    [`supabase/migrations/0005_movements.sql`](supabase/migrations/0005_movements.sql),
    [`supabase/migrations/0006_item_staples.sql`](supabase/migrations/0006_item_staples.sql),
-   [`supabase/migrations/0007_raw_macros.sql`](supabase/migrations/0007_raw_macros.sql) and
-   [`supabase/migrations/0008_lifts.sql`](supabase/migrations/0008_lifts.sql) and
-   [`supabase/migrations/0009_habits.sql`](supabase/migrations/0009_habits.sql).
+   [`supabase/migrations/0007_raw_macros.sql`](supabase/migrations/0007_raw_macros.sql),
+   [`supabase/migrations/0008_lifts.sql`](supabase/migrations/0008_lifts.sql),
+   [`supabase/migrations/0009_habits.sql`](supabase/migrations/0009_habits.sql) and
+   [`supabase/migrations/0010_events.sql`](supabase/migrations/0010_events.sql).
    These create the `items`/`logs`/`raw_macros`/`goals`/`week_notes`/`movements`/`movement_logs`/
-   `lifts`/`lift_sets`/`habits`/`habit_checks` tables and their Row Level Security policies.
+   `lifts`/`lift_sets`/`habits`/`habit_checks`/`events` tables and their Row Level Security policies.
 3. Under **Authentication → Sign In / Providers**, confirm Email is enabled (it is by default; no
    password is required — this app uses magic links).
 4. Under **Authentication → URL Configuration**, set:
@@ -92,3 +93,8 @@ actually restricts each signed-in user to their own rows.
   with `auto = true`. Unchecking it removes its check and every `auto` check left without a
   checked habit that directly includes it, so a check you made yourself is never removed by
   unchecking another habit (`toggleHabit` in `lib/habits.ts`).
+- The Calendar section doesn't use months. Its year starts on the first Monday of January and is
+  split into 13 blocks of exactly 4 weeks (52 weeks). The next year starts on its own first
+  Monday, usually the day after week 52; in some years (e.g. 2029) that's a week later, and the
+  week in between is shown as the year's leftover week (`lib/calendar.ts`). Appointments
+  (`events`) are kept per local calendar day, with an optional start and end time.

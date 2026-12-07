@@ -1,4 +1,6 @@
 import type {
+  CalendarEvent,
+  CalendarEventInput,
   DataStore,
   Goals,
   Habit,
@@ -43,6 +45,7 @@ function assertUniqueLiftName(lifts: Lift[], name: string, exceptId?: string) {
 
 const HABITS_KEY = "weekly:habits";
 const HABIT_CHECKS_KEY = "weekly:habit-checks";
+const EVENTS_KEY = "weekly:events";
 
 /**
  * Habit names are unique per account in Supabase, so they're kept unique here
@@ -127,6 +130,11 @@ export function clearLocalHabits() {
   if (typeof window === "undefined") return;
   window.localStorage.removeItem(HABITS_KEY);
   window.localStorage.removeItem(HABIT_CHECKS_KEY);
+}
+
+export function clearLocalEvents() {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(EVENTS_KEY);
 }
 
 export const localStore: DataStore = {
@@ -338,6 +346,33 @@ export const localStore: DataStore = {
       read<HabitCheck>(HABIT_CHECKS_KEY).filter(
         (check) => check.day !== day || !habitIds.includes(check.habit_id)
       )
+    );
+  },
+  async listEvents() {
+    return read<CalendarEvent>(EVENTS_KEY);
+  },
+  async createEvent(input: CalendarEventInput) {
+    const event: CalendarEvent = {
+      id: crypto.randomUUID(),
+      created_at: new Date().toISOString(),
+      ...input,
+    };
+    write(EVENTS_KEY, [...read<CalendarEvent>(EVENTS_KEY), event]);
+    return event;
+  },
+  async updateEvent(eventId: string, input: CalendarEventInput) {
+    const events = read<CalendarEvent>(EVENTS_KEY);
+    const index = events.findIndex((event) => event.id === eventId);
+    if (index === -1) throw new Error("Appointment not found.");
+    const updated: CalendarEvent = { ...events[index], ...input };
+    events[index] = updated;
+    write(EVENTS_KEY, events);
+    return updated;
+  },
+  async deleteEvent(eventId: string) {
+    write(
+      EVENTS_KEY,
+      read<CalendarEvent>(EVENTS_KEY).filter((event) => event.id !== eventId)
     );
   },
 };

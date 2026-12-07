@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/client";
 import type { Database } from "@/lib/supabase/types";
 import type {
+  CalendarEventInput,
   DataStore,
   Goal,
   Goals,
@@ -29,6 +30,7 @@ const LIFT_COLUMNS = "id, name, goal, created_at";
 const LIFT_SET_COLUMNS = "id, lift_id, weight, reps, logged_at";
 const HABIT_COLUMNS = "id, name, goal_days, includes, created_at";
 const HABIT_CHECK_COLUMNS = "habit_id, day, auto";
+const EVENT_COLUMNS = "id, title, day, start, end, notes, created_at";
 
 // Every list below is read through `selectAll`: a plain select returns at most
 // 1000 rows and quietly drops the rest. Each is ordered by something unique,
@@ -406,6 +408,38 @@ export const remoteStore: DataStore = {
       .delete()
       .eq("day", day)
       .in("habit_id", habitIds);
+    if (error) throw error;
+  },
+  async listEvents() {
+    const supabase = createClient();
+    return selectAll((from, to) =>
+      supabase.from("events").select(EVENT_COLUMNS).order("day").order("id").range(from, to)
+    );
+  },
+  async createEvent(input: CalendarEventInput) {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from("events")
+      .insert(input)
+      .select(EVENT_COLUMNS)
+      .single();
+    if (error || !data) throw error ?? new Error("Could not save appointment.");
+    return data;
+  },
+  async updateEvent(eventId: string, input: CalendarEventInput) {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from("events")
+      .update(input)
+      .eq("id", eventId)
+      .select(EVENT_COLUMNS)
+      .single();
+    if (error || !data) throw error ?? new Error("Could not save appointment.");
+    return data;
+  },
+  async deleteEvent(eventId: string) {
+    const supabase = createClient();
+    const { error } = await supabase.from("events").delete().eq("id", eventId);
     if (error) throw error;
   },
 };

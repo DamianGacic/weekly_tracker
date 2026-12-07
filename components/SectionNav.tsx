@@ -1,14 +1,15 @@
 import Link from "next/link";
-import { Activity, Dumbbell, ListChecks, Utensils } from "lucide-react";
+import { Activity, CalendarDays, Dumbbell, ListChecks, Utensils } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type Section = "macros" | "movement" | "lifts" | "habits";
+export type Section = "macros" | "movement" | "lifts" | "habits" | "calendar";
 
 const SECTIONS = [
   { key: "macros", href: "/", label: "Macros", Icon: Utensils },
   { key: "movement", href: "/movement", label: "Movement", Icon: Activity },
   { key: "lifts", href: "/lifts", label: "Lifts", Icon: Dumbbell },
   { key: "habits", href: "/habits", label: "Habits", Icon: ListChecks },
+  { key: "calendar", href: "/calendar", label: "Calendar", Icon: CalendarDays },
 ] as const;
 
 /** Rail on the left for switching between the app's sections. Icons only on phones, to save width. */

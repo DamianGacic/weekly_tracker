@@ -186,11 +186,11 @@ async function migrateLocalNotesToRemote(): Promise<void> {
  */
 async function migrateLocalGoalsToRemote(): Promise<void> {
   const localGoals = await localStore.getGoals();
-  if (!localGoals.protein && !localGoals.calories) return;
+  if (!localGoals.protein && !localGoals.proteinMin && !localGoals.calories) return;
 
   try {
     const remoteGoals = await remoteStore.getGoals();
-    if (remoteGoals.protein || remoteGoals.calories) return;
+    if (remoteGoals.protein || remoteGoals.proteinMin || remoteGoals.calories) return;
     await remoteStore.saveGoals(localGoals);
     clearLocalGoals();
   } catch (err) {

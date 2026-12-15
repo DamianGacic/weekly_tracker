@@ -29,6 +29,12 @@ type GoalKey = keyof Goals;
 
 const GOAL_FIELDS: Record<GoalKey, { label: string; hint: string; unit: string; inputLabel: string }> = {
   protein: { label: "Protein", hint: "at least", unit: "g", inputLabel: "Protein goal (g per week)" },
+  proteinMin: {
+    label: "Protein min",
+    hint: "at least",
+    unit: "g",
+    inputLabel: "Protein min (g per week), what All goals counts",
+  },
   calories: {
     label: "Calories",
     hint: "at most",
@@ -65,9 +71,10 @@ export function GoalsCard({
           </div>
           <p className="text-xs text-muted-foreground">Per week · click to edit</p>
         </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-4 lg:grid-cols-1">
-          <GoalSummary goalKey="protein" goal={goals.protein} weekStart={weekStart} />
-          <GoalSummary goalKey="calories" goal={goals.calories} weekStart={weekStart} />
+        <CardContent className="grid grid-cols-3 gap-4 lg:grid-cols-1">
+          {(Object.keys(GOAL_FIELDS) as GoalKey[]).map((key) => (
+            <GoalSummary key={key} goalKey={key} goal={goals[key]} weekStart={weekStart} />
+          ))}
         </CardContent>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
@@ -131,6 +138,7 @@ function GoalsForm({
 }) {
   const [initial] = useState(() => ({
     protein: draftFor(goals.protein, weekStart),
+    proteinMin: draftFor(goals.proteinMin, weekStart),
     calories: draftFor(goals.calories, weekStart),
   }));
   const [drafts, setDrafts] = useState(initial);
@@ -154,7 +162,11 @@ function GoalsForm({
     setError(null);
 
     try {
-      await onSave({ protein: resolve("protein"), calories: resolve("calories") });
+      await onSave({
+        protein: resolve("protein"),
+        proteinMin: resolve("proteinMin"),
+        calories: resolve("calories"),
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save goals.");
       setSaving(false);

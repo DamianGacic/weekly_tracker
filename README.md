@@ -36,8 +36,9 @@ away, no Supabase project required. Data lives in `localStorage` until you sign 
    [`supabase/migrations/0006_item_staples.sql`](supabase/migrations/0006_item_staples.sql),
    [`supabase/migrations/0007_raw_macros.sql`](supabase/migrations/0007_raw_macros.sql),
    [`supabase/migrations/0008_lifts.sql`](supabase/migrations/0008_lifts.sql),
-   [`supabase/migrations/0009_habits.sql`](supabase/migrations/0009_habits.sql) and
-   [`supabase/migrations/0010_events.sql`](supabase/migrations/0010_events.sql).
+   [`supabase/migrations/0009_habits.sql`](supabase/migrations/0009_habits.sql),
+   [`supabase/migrations/0010_events.sql`](supabase/migrations/0010_events.sql) and
+   [`supabase/migrations/0011_protein_min.sql`](supabase/migrations/0011_protein_min.sql).
    These create the `items`/`logs`/`raw_macros`/`goals`/`week_notes`/`movements`/`movement_logs`/
    `lifts`/`lift_sets`/`habits`/`habit_checks`/`events` tables and their Row Level Security policies.
 3. Under **Authentication → Sign In / Providers**, confirm Email is enabled (it is by default; no
@@ -98,3 +99,12 @@ actually restricts each signed-in user to their own rows.
   Monday, usually the day after week 52; in some years (e.g. 2029) that's a week later, and the
   week in between is shown as the year's leftover week (`lib/calendar.ts`). Appointments
   (`events`) are kept per local calendar day, with an optional start and end time.
+- Protein has two goals: the full goal and a minimum ("Protein min"). The All goals bar counts the
+  share of the minimum reached, or of the full goal when no minimum is set. All movements pools the
+  reps of every move with a goal, each counting only up to its own goal (positions are pooled
+  separately, in time held); All lifts counts only sets that fill a goal line (`goalProgress`).
+- The All goals bar weighs Protein, Movement and Lifts by factors set under it ("Weights"), kept
+  per device in `localStorage`. Weights are relative and categories without goals are left out.
+- Render's free plan sleeps after 15 idle minutes. `proxy.ts` makes the server request its own
+  `/api/keepalive` once, about 14½ minutes after the last visit, so it sleeps about 30 minutes after
+  the last visit instead.

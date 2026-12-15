@@ -4,11 +4,10 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { useLiftData } from "@/lib/store/useLiftData";
 import { formatWeekLabel, getWeekStart, weekProgress } from "@/lib/week";
-import { goalProgress, goalSetCount, setsByLift } from "@/lib/lifts";
+import { liftGoalTotals, setsByLift } from "@/lib/lifts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { GoalBar, WeekProgressBar } from "@/components/WeekBars";
-import { averageShare, goalShare, movementStatus, paceLabel } from "@/lib/goals";
-import { MovementStat } from "@/components/MovementDashboardClient";
+import { movementStatus } from "@/lib/goals";
 import { LiftDialog } from "@/components/LiftDialog";
 import { LiftWeekEditor } from "@/components/LiftWeekEditor";
 
@@ -24,21 +23,8 @@ export function LiftDashboardClient() {
   );
   const byLift = useMemo(() => setsByLift(weekSets), [weekSets]);
 
-  const withGoals = lifts.filter((lift) => lift.goal.length > 0);
-  let goalDone = 0;
-  let goalTotal = 0;
-  let goalsComplete = 0;
-  const shares: number[] = [];
-  for (const lift of withGoals) {
-    const done = goalProgress(lift.goal, byLift.get(lift.id) ?? []).reduce((sum, n) => sum + n, 0);
-    const total = goalSetCount(lift.goal);
-    goalDone += done;
-    goalTotal += total;
-    shares.push(goalShare(done, total));
-    if (done === total) goalsComplete += 1;
-  }
-  // Each lift counts the same, like All movements and the overall bar.
-  const overall = averageShare(shares);
+  // Goal sets done across all lifts, counting only sets that fill a goal line.
+  const all = liftGoalTotals(lifts, byLift);
 
   if (loading) {
     return <p className="text-sm text-muted-foreground">Loading…</p>;
@@ -54,44 +40,31 @@ export function LiftDashboardClient() {
           <CardTitle>This week</CardTitle>
           <p className="text-xs text-muted-foreground">{formatWeekLabel(weekStart)}</p>
           <WeekProgressBar fraction={progress} />
-          {goalTotal > 0 && (
+          {all && (
             <GoalBar
               label="All lifts"
-              hint={`${goalsComplete} of ${withGoals.length} complete`}
+              hint={`${all.complete} of ${all.goals} complete`}
               emptyLabel="No goals set"
-              consumed={overall}
-              target={1}
+              consumed={all.done}
+              target={all.total}
               unit=""
               progress={progress}
-              status={movementStatus(overall, 1, progress)}
-              valueLabel={paceLabel(overall, progress)}
+              status={movementStatus(all.done, all.total, progress)}
+              valueLabel={`${all.done} / ${all.total} sets completed`}
             />
           )}
         </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-4">
-          <MovementStat
-            label="Sets"
-            value={String(weekSets.length)}
-            avg={`across ${byLift.size} ${byLift.size === 1 ? "lift" : "lifts"}`}
-          />
-          {withGoals.length > 0 ? (
-            <MovementStat
-              label="Goal sets"
-              value={`${goalDone} / ${goalTotal}`}
-              avg={`${goalsComplete} of ${withGoals.length} ${withGoals.length === 1 ? "goal" : "goals"} complete`}
-            />
-          ) : (
-            lifts.length > 0 && (
-              <p className="self-center text-xs text-muted-foreground">
-                Add weekly goals to your lifts in{" "}
-                <Link href="/lifts/list" className="underline underline-offset-2">
-                  Your lifts
-                </Link>
-                .
-              </p>
-            )
-          )}
-        </CardContent>
+        {!all && lifts.length > 0 && (
+          <CardContent>
+            <p className="text-xs text-muted-foreground">
+              Add weekly goals to your lifts in{" "}
+              <Link href="/lifts/list" className="underline underline-offset-2">
+                Your lifts
+              </Link>
+              .
+            </p>
+          </CardContent>
+        )}
       </Card>
 
       <LiftWeekEditor

@@ -3,21 +3,20 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Hash, Minus, Timer } from "lucide-react";
-import type { Movement, MovementKind } from "@/lib/store/types";
+import type { Movement } from "@/lib/store/types";
 import { useMovementData } from "@/lib/store/useMovementData";
 import { useMovementLogger } from "@/lib/store/useMovementLogger";
-import { avgDaily, formatWeekLabel, getWeekStart, weekProgress } from "@/lib/week";
-import { averageShare, goalForWeek, goalShare, movementStatus, paceLabel } from "@/lib/goals";
+import { formatWeekLabel, getWeekStart, weekProgress } from "@/lib/week";
+import { goalForWeek, movementStatus } from "@/lib/goals";
 import {
   KINDS,
   GOAL_UNITS,
   KIND_LABELS,
-  formatDuration,
   formatMovementAmount,
+  formatMovementGoalTotals,
+  movementGoalTotals,
   totalsByMovement,
 } from "@/lib/movement";
-import { round1 } from "@/lib/macros";
-import { formatAmount } from "@/lib/number";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { GoalBar, WeekProgressBar } from "@/components/WeekBars";
@@ -39,28 +38,11 @@ export function MovementDashboardClient() {
     [logs, weekStart]
   );
   const totals = useMemo(() => totalsByMovement(weekLogs), [weekLogs]);
-  const totalFor = (kind: MovementKind) =>
-    movements
-      .filter((movement) => movement.kind === kind)
-      .reduce((sum, movement) => sum + (totals.get(movement.id) ?? 0), 0);
-  const reps = totalFor("reps");
-  const seconds = totalFor("time");
-  const avg = (total: number) => avgDaily(total, { weekStart, now, isCurrentWeek: true });
   // Moves with a goal are logged from their goal display; the rest from the list below.
   const withGoals = movements.filter((movement) => movement.goal);
   const withoutGoals = movements.filter((movement) => !movement.goal);
-  // Progress across all moves with a goal, each counting the same whether it's in reps or minutes.
-  const overall =
-    withGoals.length === 0
-      ? null
-      : averageShare(
-          withGoals.map((movement) =>
-            goalShare(totals.get(movement.id) ?? 0, goalForWeek(movement.goal!, weekStart))
-          )
-        );
-  const goalsComplete = withGoals.filter(
-    (movement) => (totals.get(movement.id) ?? 0) >= goalForWeek(movement.goal!, weekStart)
-  ).length;
+  // Reps done across all goals, each move counting only up to its own goal.
+  const all = movementGoalTotals(movements, totals, weekStart);
   const { pendingId, saveError, logMovement, unlogMovement } = useMovementLogger({
     store,
     weekLogs,
@@ -86,17 +68,17 @@ export function MovementDashboardClient() {
           <CardTitle>This week</CardTitle>
           <p className="text-xs text-muted-foreground">{formatWeekLabel(weekStart)}</p>
           <WeekProgressBar fraction={progress} />
-          {overall !== null && (
+          {all && (
             <GoalBar
               label="All movements"
-              hint={`${goalsComplete} of ${withGoals.length} complete`}
+              hint={`${all.complete} of ${all.goals} complete`}
               emptyLabel="No goals set"
-              consumed={overall}
+              consumed={all.fraction}
               target={1}
               unit=""
               progress={progress}
-              status={movementStatus(overall, 1, progress)}
-              valueLabel={paceLabel(overall, progress)}
+              status={movementStatus(all.fraction, 1, progress)}
+              valueLabel={formatMovementGoalTotals(all)}
             />
           )}
           {KINDS.map((kind) => {
@@ -125,18 +107,6 @@ export function MovementDashboardClient() {
             );
           })}
         </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-4">
-          <MovementStat
-            label="Moves"
-            value={`${formatAmount(reps)} reps`}
-            avg={`${formatAmount(round1(avg(reps)))} reps/day avg`}
-          />
-          <MovementStat
-            label="Positions"
-            value={formatDuration(seconds)}
-            avg={`${formatDuration(avg(seconds))}/day avg`}
-          />
-        </CardContent>
         {movements.length > 0 && withGoals.length === 0 && (
           <CardContent>
             <p className="text-xs text-muted-foreground">

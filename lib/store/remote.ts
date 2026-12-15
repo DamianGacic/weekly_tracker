@@ -22,7 +22,19 @@ const ITEM_COLUMNS = "id, name, protein, carbs, fat, calories, staple, created_a
 const LOG_COLUMNS = "id, item_id, consumed_at, amount";
 const RAW_MACRO_COLUMNS = "id, protein, carbs, fat, calories, consumed_at";
 const GOAL_COLUMNS =
+  "protein_value, protein_anchor_week, protein_step, protein_step_mode, protein_min_value, protein_min_anchor_week, protein_min_step, protein_min_step_mode, calories_value, calories_anchor_week, calories_step, calories_step_mode";
+/** The goals columns before the protein minimum (migration 0011) was added. */
+const GOAL_COLUMNS_WITHOUT_MIN =
   "protein_value, protein_anchor_week, protein_step, protein_step_mode, calories_value, calories_anchor_week, calories_step, calories_step_mode";
+
+/**
+ * True for the error Supabase gives when a query names a column the table
+ * doesn't have, i.e. migration 0011 hasn't been run on this project yet.
+ */
+function isMissingColumn(error: unknown): boolean {
+  const code = (error as { code?: string } | null)?.code;
+  return code === "42703" || code === "PGRST204";
+}
 const MOVEMENT_COLUMNS =
   "id, name, kind, default_amount, goal_value, goal_anchor_week, goal_step, goal_step_mode, created_at";
 const MOVEMENT_LOG_COLUMNS = "id, movement_id, amount, logged_at";
@@ -80,9 +92,21 @@ function movementColumns(input: MovementInput) {
   };
 }
 
-function goalsFromRow(row: Omit<GoalsRow, "user_id" | "updated_at">): Goals {
+type GoalColumns = Omit<GoalsRow, "user_id" | "updated_at">;
+type GoalColumnsWithoutMin = Omit<GoalColumns, `protein_min_${string}`>;
+
+function goalsFromRow(row: GoalColumns | GoalColumnsWithoutMin): Goals {
   return {
     protein: toGoal(row.protein_value, row.protein_anchor_week, row.protein_step, row.protein_step_mode),
+    proteinMin:
+      "protein_min_value" in row
+        ? toGoal(
+            row.protein_min_value,
+            row.protein_min_anchor_week,
+            row.protein_min_step,
+            row.protein_min_step_mode
+          )
+        : null,
     calories: toGoal(
       row.calories_value,
       row.calories_anchor_week,
@@ -185,6 +209,12 @@ export const remoteStore: DataStore = {
   async getGoals() {
     const supabase = createClient();
     const { data, error } = await supabase.from("goals").select(GOAL_COLUMNS).maybeSingle();
+    if (error && isMissingColumn(error)) {
+      // Migration 0011 not run yet: read the other goals, with no protein minimum.
+      const fallback = await supabase.from("goals").select(GOAL_COLUMNS_WITHOUT_MIN).maybeSingle();
+      if (fallback.error) throw fallback.error;
+      return fallback.data ? goalsFromRow(fallback.data) : NO_GOALS;
+    }
     if (error) throw error;
     return data ? goalsFromRow(data) : NO_GOALS;
   },
@@ -194,22 +224,43 @@ export const remoteStore: DataStore = {
       data: { session },
     } = await supabase.auth.getSession();
     if (!session) throw new Error("Not signed in.");
+    const row = {
+      user_id: session.user.id,
+      protein_value: goals.protein?.value ?? null,
+      protein_anchor_week: goals.protein?.anchorWeek ?? null,
+      protein_step: goals.protein?.step ?? 0,
+      protein_step_mode: goals.protein?.stepMode ?? "flat",
+      calories_value: goals.calories?.value ?? null,
+      calories_anchor_week: goals.calories?.anchorWeek ?? null,
+      calories_step: goals.calories?.step ?? 0,
+      calories_step_mode: goals.calories?.stepMode ?? "flat",
+      updated_at: new Date().toISOString(),
+    } as const;
     const { data, error } = await supabase
       .from("goals")
       .upsert({
-        user_id: session.user.id,
-        protein_value: goals.protein?.value ?? null,
-        protein_anchor_week: goals.protein?.anchorWeek ?? null,
-        protein_step: goals.protein?.step ?? 0,
-        protein_step_mode: goals.protein?.stepMode ?? "flat",
-        calories_value: goals.calories?.value ?? null,
-        calories_anchor_week: goals.calories?.anchorWeek ?? null,
-        calories_step: goals.calories?.step ?? 0,
-        calories_step_mode: goals.calories?.stepMode ?? "flat",
-        updated_at: new Date().toISOString(),
+        ...row,
+        protein_min_value: goals.proteinMin?.value ?? null,
+        protein_min_anchor_week: goals.proteinMin?.anchorWeek ?? null,
+        protein_min_step: goals.proteinMin?.step ?? 0,
+        protein_min_step_mode: goals.proteinMin?.stepMode ?? "flat",
       })
       .select(GOAL_COLUMNS)
       .single();
+    if (error && isMissingColumn(error)) {
+      if (goals.proteinMin) {
+        throw new Error(
+          "The protein minimum can't be saved until supabase/migrations/0011_protein_min.sql has been run in Supabase."
+        );
+      }
+      const fallback = await supabase
+        .from("goals")
+        .upsert(row)
+        .select(GOAL_COLUMNS_WITHOUT_MIN)
+        .single();
+      if (fallback.error || !fallback.data) throw fallback.error ?? new Error("Could not save goals.");
+      return goalsFromRow(fallback.data);
+    }
     if (error || !data) throw error ?? new Error("Could not save goals.");
     return goalsFromRow(data);
   },

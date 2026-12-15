@@ -1,4 +1,4 @@
-import type { LiftGoalLine, LiftSet } from "@/lib/store/types";
+import type { Lift, LiftGoalLine, LiftSet } from "@/lib/store/types";
 import { formatAmount } from "@/lib/number";
 
 /** A set's weight (kg, 0 for bodyweight) and reps, without when it was done. */
@@ -202,4 +202,29 @@ export function formatSetCount(count: number): string {
 /** "3 sets of 105 kg × 4". */
 export function formatSets(count: number, set: SetSpec): string {
   return `${formatSetCount(count)} of ${formatSet(set)}`;
+}
+
+/** This week's goal sets across every lift with a goal. */
+export type LiftGoalTotals = { done: number; total: number; goals: number; complete: number };
+
+/**
+ * Goal sets done and wanted across all lifts. Only sets that fill a goal line
+ * count (see `goalProgress`), so extra or too-light sets don't. Null when no
+ * lift has a goal.
+ */
+export function liftGoalTotals(lifts: Lift[], byLift: Map<string, LiftSet[]>): LiftGoalTotals | null {
+  let done = 0;
+  let total = 0;
+  let goals = 0;
+  let complete = 0;
+  for (const lift of lifts) {
+    if (lift.goal.length === 0) continue;
+    const liftDone = goalProgress(lift.goal, byLift.get(lift.id) ?? []).reduce((a, b) => a + b, 0);
+    const liftTotal = goalSetCount(lift.goal);
+    done += liftDone;
+    total += liftTotal;
+    goals += 1;
+    if (liftDone >= liftTotal) complete += 1;
+  }
+  return goals === 0 ? null : { done, total, goals, complete };
 }

@@ -114,6 +114,10 @@ export type Database = {
           protein_anchor_week: string | null;
           protein_step: number;
           protein_step_mode: "flat" | "percent";
+          protein_min_value: number | null;
+          protein_min_anchor_week: string | null;
+          protein_min_step: number;
+          protein_min_step_mode: "flat" | "percent";
           calories_value: number | null;
           calories_anchor_week: string | null;
           calories_step: number;
@@ -126,6 +130,10 @@ export type Database = {
           protein_anchor_week?: string | null;
           protein_step?: number;
           protein_step_mode?: "flat" | "percent";
+          protein_min_value?: number | null;
+          protein_min_anchor_week?: string | null;
+          protein_min_step?: number;
+          protein_min_step_mode?: "flat" | "percent";
           calories_value?: number | null;
           calories_anchor_week?: string | null;
           calories_step?: number;
@@ -138,6 +146,10 @@ export type Database = {
           protein_anchor_week?: string | null;
           protein_step?: number;
           protein_step_mode?: "flat" | "percent";
+          protein_min_value?: number | null;
+          protein_min_anchor_week?: string | null;
+          protein_min_step?: number;
+          protein_min_step_mode?: "flat" | "percent";
           calories_value?: number | null;
           calories_anchor_week?: string | null;
           calories_step?: number;

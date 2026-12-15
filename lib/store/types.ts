@@ -55,6 +55,8 @@ export type Goal = {
 export type Goals = {
   /** Weekly protein to reach, in grams. */
   protein: Goal | null;
+  /** The least weekly protein that still counts as done, in grams: what the All goals bar measures. */
+  proteinMin: Goal | null;
   /** Weekly calories to stay under, in kcal. */
   calories: Goal | null;
 };

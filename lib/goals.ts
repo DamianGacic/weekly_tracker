@@ -1,6 +1,6 @@
 import type { Goal, Goals } from "@/lib/store/types";
 
-export const NO_GOALS: Goals = { protein: null, calories: null };
+export const NO_GOALS: Goals = { protein: null, proteinMin: null, calories: null };
 
 const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
 
@@ -56,13 +56,22 @@ export function goalShare(done: number, target: number): number {
   return target > 0 ? Math.min(done / target, 1) : 1;
 }
 
+/** The protein goal the All goals bar measures: the minimum, or the full goal when no minimum is set. */
+export function overallProteinGoal(goals: Goals): Goal | null {
+  return goals.proteinMin ?? goals.protein;
+}
+
 /**
- * Progress across several goals: each goal's share done (see `goalShare`),
- * averaged so every goal counts the same whatever its unit. Every
- * "All …" bar uses this, so a section's bar matches its part of the overall bar.
+ * Overall progress from each category's progress (0..1) and its weight: the
+ * weighted average, so with weights 0.4 / 0.4 / 0.2 a full first and second
+ * category give 80%. Weights are relative, and only categories present count,
+ * so the rest still add up to 100%. If they all weigh 0, they count equally.
  */
-export function averageShare(shares: number[]): number {
-  return shares.length === 0 ? 0 : shares.reduce((a, b) => a + b, 0) / shares.length;
+export function weightedProgress(parts: { fraction: number; weight: number }[]): number {
+  if (parts.length === 0) return 0;
+  const totalWeight = parts.reduce((sum, p) => sum + p.weight, 0);
+  if (totalWeight <= 0) return parts.reduce((sum, p) => sum + p.fraction, 0) / parts.length;
+  return parts.reduce((sum, p) => sum + p.fraction * p.weight, 0) / totalWeight;
 }
 
 /** "40% done · 52% of week gone", the text on the right of an "All …" bar. */

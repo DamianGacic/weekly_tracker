@@ -26,30 +26,50 @@ export function goalForWeek(goal: Goal, weekStart: Date): number {
 }
 
 /**
- * Calories are a limit, judged against the limit's pro-rata share for the
- * part of the week that has elapsed: green below 80% of that share, yellow
- * from 80–100%, red past it.
+ * How far off a goal is, as a sliding scale: 0 is fine (green), 0.5 is
+ * borderline (yellow), 1 is clearly off (red). Values in between blend.
  */
-export function calorieStatus(consumed: number, weeklyLimit: number, progress: number): GoalStatus {
-  const expected = weeklyLimit * progress;
-  if (consumed > expected) return "red";
-  if (consumed > 0 && consumed >= expected * 0.8) return "yellow";
-  return "green";
+export type Severity = number;
+
+/** Piecewise-linear 0 → 0.5 → 1 through three anchor points of `x`, in either direction. */
+function slide(x: number, green: number, yellow: number, red: number): Severity {
+  const t = (x - green) / (yellow - green);
+  if (t <= 0) return 0;
+  if (t <= 1) return t / 2;
+  return Math.min(0.5 + (x - yellow) / (red - yellow) / 2, 1);
 }
 
 /**
- * Protein is a target: green once the whole weekly goal is reached. Until
- * then it's judged against the goal's pro-rata share for the part of the
- * week that has elapsed: red when more than 25% behind it, yellow otherwise
- * (close to it or ahead).
+ * Calories are a limit, judged against its pro-rata share for the part of the
+ * week gone ("pace"): green at 90% of pace or less, yellow right on pace, red
+ * from 115% of pace, blending in between.
  */
-export function proteinStatus(consumed: number, weeklyGoal: number, progress: number): GoalStatus {
+export function calorieSeverity(consumed: number, weeklyLimit: number, progress: number): Severity {
+  const expected = weeklyLimit * progress;
+  if (consumed <= 0) return 0;
+  if (expected <= 0) return 1;
+  return slide(consumed / expected, 0.9, 1, 1.15);
+}
+
+/**
+ * Protein is a target: green once the weekly goal is reached or while on pace
+ * or ahead, yellow at 85% of pace, red at 70% of pace or less, blending in between.
+ */
+export function proteinSeverity(consumed: number, weeklyGoal: number, progress: number): Severity {
+  const expected = weeklyGoal * progress;
+  if (consumed >= weeklyGoal || expected <= 0) return 0;
+  return slide(consumed / expected, 1, 0.85, 0.7);
+}
+
+/**
+ * Movement, lift and overall goals are targets, in three steps: green once the
+ * whole weekly goal is reached; until then red when more than 25% behind pace,
+ * yellow otherwise (close to it or ahead).
+ */
+export function movementStatus(consumed: number, weeklyGoal: number, progress: number): GoalStatus {
   if (consumed > 0 && consumed >= weeklyGoal) return "green";
   return consumed < weeklyGoal * progress * 0.75 ? "red" : "yellow";
 }
-
-/** Movement goals are targets too, judged the same way as protein. */
-export const movementStatus = proteinStatus;
 
 /** How much of one target is done, 0..1: going past it doesn't count extra. */
 export function goalShare(done: number, target: number): number {

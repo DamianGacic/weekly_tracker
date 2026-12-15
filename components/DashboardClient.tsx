@@ -5,7 +5,7 @@ import type { Item, LogEntry, ItemInput, Goals, RawMacroEntry, WeekNotes } from 
 import { useAuth, storeFor } from "@/lib/store/AuthProvider";
 import { avgDaily, formatWeekLabel, getWeekStart, localDateKey, weekProgress } from "@/lib/week";
 import { addMacros, portionsByItem, sumMacros, round1 } from "@/lib/macros";
-import { NO_GOALS, calorieStatus, goalForWeek, goalShare, proteinStatus } from "@/lib/goals";
+import { NO_GOALS, calorieSeverity, goalForWeek, goalShare, proteinSeverity } from "@/lib/goals";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { GoalBar, WeekProgressBar } from "@/components/WeekBars";
 import { GoalsCard } from "@/components/GoalsCard";
@@ -103,6 +103,17 @@ export function DashboardClient() {
   const calorieLimit = goals.calories ? goalForWeek(goals.calories, weekStart) : null;
   const proteinGoal = goals.protein ? goalForWeek(goals.protein, weekStart) : null;
   const proteinMin = goals.proteinMin ? goalForWeek(goals.proteinMin, weekStart) : null;
+  // One protein bar: full at the protein goal (or the minimum when that's all
+  // there is), with the minimum marked on it as its own line.
+  const proteinTarget = proteinGoal ?? proteinMin;
+  const minPercent =
+    proteinMin === null ? null : Math.round(goalShare(totals.protein, proteinMin) * 100);
+  const proteinLabel =
+    proteinMin === null
+      ? undefined
+      : proteinGoal === null
+        ? `${round1(totals.protein)} / ${round1(proteinMin)}g min (${minPercent}%)`
+        : `${round1(totals.protein)} / ${round1(proteinGoal)}g · min ${round1(proteinMin)}g (${minPercent}%)`;
 
   async function handleCreateItem(input: ItemInput) {
     const item = await store.createItem(input);
@@ -145,34 +156,26 @@ export function DashboardClient() {
               unit=" kcal"
               progress={progress}
               status={
-                calorieLimit === null ? null : calorieStatus(totals.calories, calorieLimit, progress)
+                calorieLimit === null ? null : calorieSeverity(totals.calories, calorieLimit, progress)
               }
             />
             <GoalBar
               label="Protein"
               emptyLabel="No goal set"
               consumed={totals.protein}
-              target={proteinGoal}
+              target={proteinTarget}
               unit="g"
               progress={progress}
               status={
-                proteinGoal === null ? null : proteinStatus(totals.protein, proteinGoal, progress)
+                proteinTarget === null ? null : proteinSeverity(totals.protein, proteinTarget, progress)
+              }
+              valueLabel={proteinLabel}
+              marker={
+                proteinGoal !== null && proteinMin !== null && proteinGoal > 0
+                  ? { at: proteinMin / proteinGoal, label: `Minimum: ${round1(proteinMin)}g` }
+                  : undefined
               }
             />
-            {proteinMin !== null && (
-              <GoalBar
-                label="Protein min"
-                emptyLabel="No minimum set"
-                consumed={totals.protein}
-                target={proteinMin}
-                unit="g"
-                progress={progress}
-                status={proteinStatus(totals.protein, proteinMin, progress)}
-                valueLabel={`${round1(totals.protein)} / ${round1(proteinMin)}g · ${Math.round(
-                  goalShare(totals.protein, proteinMin) * 100
-                )}%`}
-              />
-            )}
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <MacroStat label="Protein" value={totals.protein} avg={avg.protein} unit="g" />

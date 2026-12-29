@@ -89,7 +89,7 @@ export function GoalBar({
   status: GoalStatus | Severity | null;
   /** Replaces the default "consumed / target" text on the right. */
   valueLabel?: string;
-  /** A second line on the bar, e.g. a minimum: `at` is its share of the bar (0..1). */
+  /** A second line on the bar, e.g. a pro-rata minimum: `at` is its share of the bar (0..1). */
   marker?: { at: number; label: string };
 }) {
   const fraction = target === null ? 0 : target > 0 ? Math.min(consumed / target, 1) : consumed > 0 ? 1 : 0;

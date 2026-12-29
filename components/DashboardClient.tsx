@@ -104,7 +104,7 @@ export function DashboardClient() {
   const proteinGoal = goals.protein ? goalForWeek(goals.protein, weekStart) : null;
   const proteinMin = goals.proteinMin ? goalForWeek(goals.proteinMin, weekStart) : null;
   // One protein bar: full at the protein goal (or the minimum when that's all
-  // there is), with the minimum marked on it as its own line.
+  // there is), with the minimum's pro-rata share marked on it as its own line.
   const proteinTarget = proteinGoal ?? proteinMin;
   const minPercent =
     proteinMin === null ? null : Math.round(goalShare(totals.protein, proteinMin) * 100);
@@ -172,7 +172,7 @@ export function DashboardClient() {
               valueLabel={proteinLabel}
               marker={
                 proteinGoal !== null && proteinMin !== null && proteinGoal > 0
-                  ? { at: proteinMin / proteinGoal, label: `Minimum: ${round1(proteinMin)}g` }
+                  ? { at: (proteinMin / proteinGoal) * progress, label: `Minimum: ${round1(proteinMin)}g` }
                   : undefined
               }
             />

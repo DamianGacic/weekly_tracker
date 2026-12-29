@@ -73,11 +73,12 @@ actually restricts each signed-in user to their own rows.
   are just a filter/sum over the full log list and any past week can be recomputed on demand.
 - Additional raw macros (`raw_macros`) add to a week without an item, for exceptions and rare
   foods. Each entry counts toward its week's totals, goals, History and exports just like a log.
-- Lifts (`lift_sets`, one row per set) are logged with a weight and reps per set. A lift's weekly
-  goal is a list of lines like "3 sets of 105 kg for 4 reps"; a set counts toward a line when it
-  has at least that weight and at least those reps, each set counts once, and harder lines fill
-  first (`goalProgress` in `lib/lifts.ts`). Sets are listed hardest first, by estimated one-rep
-  max.
+- Lifts (`lift_sets`, one row per set) are logged with a weight and reps per set. A lift's goals
+  repeat over the Calendar's 4-week blocks: each lift can have a goal for each week of the cycle
+  (week 1, 2, 3 or 4), and only the current week's goal is active. A week's goal is a list of
+  lines like "3 sets of 105 kg for 4 reps"; a set counts toward a line when it has at least that
+  weight and at least those reps, each set counts once, and harder lines fill first
+  (`goalProgress` in `lib/lifts.ts`). Sets are listed hardest first, by estimated one-rep max.
 - Supabase answers a single select with at most 1000 rows ("Max rows" in the API settings) and
   doesn't say when it stopped there. Every list in `lib/store/remote.ts` is therefore read
   through `selectAll` (`lib/supabase/selectAll.ts`), which fetches page by page until nothing is

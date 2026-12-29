@@ -15,7 +15,7 @@ import type {
   RawMacroInput,
 } from "@/lib/store/types";
 import { NO_GOALS } from "@/lib/goals";
-import { goalFromJson } from "@/lib/lifts";
+import { goalsFromJson } from "@/lib/lifts";
 import { selectAll } from "@/lib/supabase/selectAll";
 
 const ITEM_COLUMNS = "id, name, protein, carbs, fat, calories, staple, created_at";
@@ -53,11 +53,11 @@ type MovementRow = Database["public"]["Tables"]["movements"]["Row"];
 type LiftRow = Database["public"]["Tables"]["lifts"]["Row"];
 
 function liftFromRow(row: Omit<LiftRow, "user_id">): Lift {
-  return { id: row.id, name: row.name, goal: goalFromJson(row.goal), created_at: row.created_at };
+  return { id: row.id, name: row.name, goals: goalsFromJson(row.goal), created_at: row.created_at };
 }
 
 function liftColumns(input: LiftInput) {
-  return { name: input.name, goal: input.goal };
+  return { name: input.name, goal: input.goals };
 }
 
 function toGoal(

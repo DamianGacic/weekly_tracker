@@ -21,6 +21,7 @@ import type {
 } from "@/lib/store/types";
 import { caloriesFor } from "@/lib/macros";
 import { NO_GOALS } from "@/lib/goals";
+import { goalsFromJson } from "@/lib/lifts";
 
 const ITEMS_KEY = "weekly:items";
 const LOGS_KEY = "weekly:logs";
@@ -81,6 +82,14 @@ function read<T>(key: string): T[] {
 function write<T>(key: string, value: T[]) {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(key, JSON.stringify(value));
+}
+
+function readLifts(): Lift[] {
+  // Older locally-stored lifts have a flat `goal` of lines for every week.
+  return read<Lift & { goal?: unknown }>(LIFTS_KEY).map(({ goal, ...lift }) => ({
+    ...lift,
+    goals: goalsFromJson(lift.goals ?? goal),
+  }));
 }
 
 function patchItem(itemId: string, patch: Partial<Omit<Item, "id" | "created_at">>): Item {
@@ -267,17 +276,17 @@ export const localStore: DataStore = {
     );
   },
   async listLifts() {
-    return read<Lift>(LIFTS_KEY).sort((a, b) => a.name.localeCompare(b.name));
+    return readLifts().sort((a, b) => a.name.localeCompare(b.name));
   },
   async createLift(input: LiftInput) {
-    const lifts = read<Lift>(LIFTS_KEY);
+    const lifts = readLifts();
     assertUniqueLiftName(lifts, input.name);
     const lift: Lift = { id: crypto.randomUUID(), created_at: new Date().toISOString(), ...input };
     write(LIFTS_KEY, [...lifts, lift]);
     return lift;
   },
   async updateLift(liftId: string, input: LiftInput) {
-    const lifts = read<Lift>(LIFTS_KEY);
+    const lifts = readLifts();
     const index = lifts.findIndex((lift) => lift.id === liftId);
     if (index === -1) throw new Error("Lift not found.");
     assertUniqueLiftName(lifts, input.name, liftId);

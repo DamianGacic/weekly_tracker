@@ -87,8 +87,8 @@ async function migrateLocalLiftsToRemote(): Promise<void> {
     const localSets = await localStore.listLiftSets();
 
     const idMap = new Map<string, string>();
-    for (const { id, name, goal } of localLifts) {
-      const created = await remoteStore.createLift({ name, goal });
+    for (const { id, name, goals } of localLifts) {
+      const created = await remoteStore.createLift({ name, goals });
       idMap.set(id, created.id);
     }
 

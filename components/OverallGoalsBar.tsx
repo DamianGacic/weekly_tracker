@@ -178,7 +178,11 @@ async function loadProgress(store: DataStore, weekStart: Date): Promise<Category
   const moves = movementGoalTotals(movements, moveTotals, weekStart);
   if (moves) result.push({ key: "movement", label: "Movement", fraction: moves.fraction });
 
-  const liftTotals = liftGoalTotals(lifts, setsByLift(liftSets.filter((set) => inWeek(set.logged_at))));
+  const liftTotals = liftGoalTotals(
+    lifts,
+    setsByLift(liftSets.filter((set) => inWeek(set.logged_at))),
+    weekStart
+  );
   if (liftTotals) {
     result.push({ key: "lifts", label: "Lifts", fraction: goalShare(liftTotals.done, liftTotals.total) });
   }

@@ -234,7 +234,7 @@ export type Database = {
           id: string;
           user_id: string;
           name: string;
-          /** An array of `{ sets, weight, reps }`; read through `goalFromJson`. */
+          /** Four per-week arrays of `{ sets, weight, reps }`, one per week of the cycle; read through `goalsFromJson`. */
           goal: Json;
           created_at: string;
         };

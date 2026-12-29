@@ -3,8 +3,10 @@
 import { useState, type FormEvent } from "react";
 import { Pencil, Plus, X } from "lucide-react";
 import type { Lift, LiftGoalLine, LiftInput } from "@/lib/store/types";
-import { normalizeGoal, parseCount, parseWeight } from "@/lib/lifts";
+import { normalizeGoals, parseCount, parseWeight } from "@/lib/lifts";
+import { WEEKS_PER_BLOCK } from "@/lib/calendar";
 import { formatAmount } from "@/lib/number";
+import { Segmented } from "@/components/GoalFields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -79,22 +81,35 @@ function goalFromDrafts(drafts: LineDraft[]): LiftGoalLine[] {
     if (Number.isNaN(reps)) throw new Error("Each goal line needs a whole number of reps, 1 or more.");
     lines.push({ sets, weight, reps });
   }
-  return normalizeGoal(lines);
+  return lines;
+}
+
+function hasDraft(lines: LineDraft[]): boolean {
+  return lines.some((line) =>
+    [line.sets, line.weight, line.reps].some((value) => value.trim() !== "")
+  );
 }
 
 function LiftForm({ lift, onSave }: { lift?: Lift; onSave: (input: LiftInput) => Promise<void> }) {
   const [name, setName] = useState(lift?.name ?? "");
-  const [lines, setLines] = useState<LineDraft[]>(() => (lift?.goal ?? []).map(draftLine));
+  const [week, setWeek] = useState(0);
+  const [linesByWeek, setLinesByWeek] = useState<LineDraft[][]>(() =>
+    Array.from({ length: WEEKS_PER_BLOCK }, (_, i) => (lift?.goals[i] ?? []).map(draftLine))
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  function setWeekLines(updater: (prev: LineDraft[]) => LineDraft[]) {
+    setLinesByWeek((prev) => prev.map((lines, i) => (i === week ? updater(lines) : lines)));
+  }
+
   function patchLine(key: number, patch: Partial<LineDraft>) {
-    setLines((prev) => prev.map((line) => (line.key === key ? { ...line, ...patch } : line)));
+    setWeekLines((prev) => prev.map((line) => (line.key === key ? { ...line, ...patch } : line)));
   }
 
   /** A new line starts as a copy of the one above, since goal lines often share a weight or reps. */
   function addLine() {
-    setLines((prev) => {
+    setWeekLines((prev) => {
       const above = prev[prev.length - 1];
       return [...prev, above ? { ...above, key: draftLine().key } : draftLine()];
     });
@@ -104,9 +119,15 @@ function LiftForm({ lift, onSave }: { lift?: Lift; onSave: (input: LiftInput) =>
     e.preventDefault();
     setError(null);
     try {
-      const goal = goalFromDrafts(lines);
+      const goals = linesByWeek.map((lines, i) => {
+        try {
+          return goalFromDrafts(lines);
+        } catch (err) {
+          throw new Error(`Week ${i + 1}: ${err instanceof Error ? err.message : "Invalid goal."}`);
+        }
+      });
       setSaving(true);
-      await onSave({ name: name.trim(), goal });
+      await onSave({ name: name.trim(), goals: normalizeGoals(goals) });
     } catch (err) {
       const duplicate = (err as { code?: string } | null)?.code === "23505";
       setError(
@@ -119,6 +140,8 @@ function LiftForm({ lift, onSave }: { lift?: Lift; onSave: (input: LiftInput) =>
       setSaving(false);
     }
   }
+
+  const lines = linesByWeek[week];
 
   return (
     <form onSubmit={handleSubmit}>
@@ -141,7 +164,22 @@ function LiftForm({ lift, onSave }: { lift?: Lift; onSave: (input: LiftInput) =>
           />
         </div>
         <div className="flex flex-col gap-2">
-          <span className="text-sm leading-none font-medium">Weekly goal (optional)</span>
+          <span className="text-sm leading-none font-medium">4-week goal (optional)</span>
+          <p className="text-xs text-muted-foreground">
+            Goals repeat in every 4-week block, matching the Calendar. Pick a week to set its
+            goal; weeks without one have no goal.
+          </p>
+          <div>
+            <Segmented
+              label="Goal week"
+              value={String(week)}
+              onChange={(value) => setWeek(Number(value))}
+              options={Array.from({ length: WEEKS_PER_BLOCK }, (_, i) => ({
+                value: String(i),
+                label: hasDraft(linesByWeek[i]) ? `Week ${i + 1} •` : `Week ${i + 1}`,
+              }))}
+            />
+          </div>
           <p className="text-xs text-muted-foreground">
             A set counts toward a line when it has at least that weight and at least that many
             reps: 105 kg × 5 and 107.5 kg × 4 both count as 105 kg × 4. Each set counts once,
@@ -152,7 +190,7 @@ function LiftForm({ lift, onSave }: { lift?: Lift; onSave: (input: LiftInput) =>
               <Input
                 type="text"
                 inputMode="numeric"
-                aria-label={`Goal line ${i + 1}: sets`}
+                aria-label={`Week ${week + 1} goal line ${i + 1}: sets`}
                 placeholder="3"
                 className="w-11 text-center"
                 value={line.sets}
@@ -162,7 +200,7 @@ function LiftForm({ lift, onSave }: { lift?: Lift; onSave: (input: LiftInput) =>
               <Input
                 type="text"
                 inputMode="decimal"
-                aria-label={`Goal line ${i + 1}: weight in kg`}
+                aria-label={`Week ${week + 1} goal line ${i + 1}: weight in kg`}
                 placeholder="80"
                 className="w-16 text-center"
                 value={line.weight}
@@ -172,7 +210,7 @@ function LiftForm({ lift, onSave }: { lift?: Lift; onSave: (input: LiftInput) =>
               <Input
                 type="text"
                 inputMode="numeric"
-                aria-label={`Goal line ${i + 1}: reps`}
+                aria-label={`Week ${week + 1} goal line ${i + 1}: reps`}
                 placeholder="5"
                 className="w-11 text-center"
                 value={line.reps}
@@ -183,8 +221,8 @@ function LiftForm({ lift, onSave }: { lift?: Lift; onSave: (input: LiftInput) =>
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                aria-label={`Remove goal line ${i + 1}`}
-                onClick={() => setLines((prev) => prev.filter((l) => l.key !== line.key))}
+                aria-label={`Remove week ${week + 1} goal line ${i + 1}`}
+                onClick={() => setWeekLines((prev) => prev.filter((l) => l.key !== line.key))}
               >
                 <X />
               </Button>
@@ -193,7 +231,7 @@ function LiftForm({ lift, onSave }: { lift?: Lift; onSave: (input: LiftInput) =>
           <div>
             <Button type="button" variant="outline" size="sm" onClick={addLine}>
               <Plus />
-              {lines.length === 0 ? "Add a goal" : "Add goal line"}
+              {lines.length === 0 ? `Add a week ${week + 1} goal` : "Add goal line"}
             </Button>
           </div>
         </div>

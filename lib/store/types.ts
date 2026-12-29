@@ -85,7 +85,7 @@ export type MovementLog = {
   logged_at: string;
 };
 
-/** One line of a lift's weekly goal: `sets` sets of at least `weight` kg for at least `reps` reps. */
+/** One line of a lift's goal for a week: `sets` sets of at least `weight` kg for at least `reps` reps. */
 export type LiftGoalLine = {
   sets: number;
   /** In kg; 0 for bodyweight. */
@@ -93,11 +93,23 @@ export type LiftGoalLine = {
   reps: number;
 };
 
+/** One lift's goals for weeks 1–4 of a repeating 4-week cycle, in order. */
+export type LiftGoals = [
+  LiftGoalLine[],
+  LiftGoalLine[],
+  LiftGoalLine[],
+  LiftGoalLine[],
+];
+
 export type Lift = {
   id: string;
   name: string;
-  /** The weekly goal, hardest line first (see `normalizeGoal`); empty for no goal. */
-  goal: LiftGoalLine[];
+  /**
+   * Goals for weeks 1–4 of the repeating 4-week cycle, following the
+   * Calendar's blocks; each week's lines are hardest first (see
+   * `normalizeGoal`), and a week with no goal is empty.
+   */
+  goals: LiftGoals;
   created_at: string;
 };
 

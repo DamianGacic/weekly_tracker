@@ -1,4 +1,5 @@
-import type { Lift, LiftGoalLine, LiftSet } from "@/lib/store/types";
+import type { Lift, LiftGoalLine, LiftGoals, LiftSet } from "@/lib/store/types";
+import { locate, WEEKS_PER_BLOCK } from "@/lib/calendar";
 import { formatAmount } from "@/lib/number";
 
 /** A set's weight (kg, 0 for bodyweight) and reps, without when it was done. */
@@ -150,8 +151,18 @@ export function normalizeGoal(goal: LiftGoalLine[]): LiftGoalLine[] {
   return [...merged.values()].sort(hardestFirst);
 }
 
-/** A stored goal, keeping only well-formed lines (it arrives as untyped JSON). */
-export function goalFromJson(value: unknown): LiftGoalLine[] {
+/** Four empty week goals. */
+export function emptyLiftGoals(): LiftGoals {
+  return [[], [], [], []];
+}
+
+/** Normalizes each of a lift's four week goals, filling in any missing weeks. */
+export function normalizeGoals(goals: readonly (LiftGoalLine[] | undefined)[]): LiftGoals {
+  return Array.from({ length: WEEKS_PER_BLOCK }, (_, i) => normalizeGoal(goals[i] ?? [])) as LiftGoals;
+}
+
+/** A single week's goal lines, keeping only well-formed lines (it arrives as untyped JSON). */
+function goalFromJson(value: unknown): LiftGoalLine[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((entry) => {
     if (typeof entry !== "object" || entry === null) return [];
@@ -160,6 +171,19 @@ export function goalFromJson(value: unknown): LiftGoalLine[] {
       ? [{ sets, weight, reps }]
       : [];
   });
+}
+
+/**
+ * Stored lift goals: an array of four per-week goal arrays. Older rows hold one
+ * weekly goal as a flat array of lines instead, which applies to all four weeks.
+ */
+export function goalsFromJson(value: unknown): LiftGoals {
+  if (!Array.isArray(value)) return emptyLiftGoals();
+  if (value.length > 0 && value.every(Array.isArray)) {
+    return normalizeGoals(value.map((week) => goalFromJson(week)));
+  }
+  const shared = goalFromJson(value);
+  return normalizeGoals(Array.from({ length: WEEKS_PER_BLOCK }, () => shared));
 }
 
 function isCount(value: unknown): value is number {
@@ -204,23 +228,34 @@ export function formatSets(count: number, set: SetSpec): string {
   return `${formatSetCount(count)} of ${formatSet(set)}`;
 }
 
+/** The goal lines that apply to `weekStart`'s week in the 4-week cycle; none in a leftover week. */
+export function liftGoalForWeek(lift: Lift, weekStart: Date): LiftGoalLine[] {
+  const pos = locate(weekStart);
+  return pos.block === null ? [] : (lift.goals[pos.weekInBlock - 1] ?? []);
+}
+
 /** This week's goal sets across every lift with a goal. */
 export type LiftGoalTotals = { done: number; total: number; goals: number; complete: number };
 
 /**
- * Goal sets done and wanted across all lifts. Only sets that fill a goal line
- * count (see `goalProgress`), so extra or too-light sets don't. Null when no
- * lift has a goal.
+ * Goal sets done and wanted across all lifts for `weekStart`'s week in the
+ * 4-week cycle. Only sets that fill a goal line count (see `goalProgress`), so
+ * extra or too-light sets don't. Null when no lift has a goal that week.
  */
-export function liftGoalTotals(lifts: Lift[], byLift: Map<string, LiftSet[]>): LiftGoalTotals | null {
+export function liftGoalTotals(
+  lifts: Lift[],
+  byLift: Map<string, LiftSet[]>,
+  weekStart: Date
+): LiftGoalTotals | null {
   let done = 0;
   let total = 0;
   let goals = 0;
   let complete = 0;
   for (const lift of lifts) {
-    if (lift.goal.length === 0) continue;
-    const liftDone = goalProgress(lift.goal, byLift.get(lift.id) ?? []).reduce((a, b) => a + b, 0);
-    const liftTotal = goalSetCount(lift.goal);
+    const goal = liftGoalForWeek(lift, weekStart);
+    if (goal.length === 0) continue;
+    const liftDone = goalProgress(goal, byLift.get(lift.id) ?? []).reduce((a, b) => a + b, 0);
+    const liftTotal = goalSetCount(goal);
     done += liftDone;
     total += liftTotal;
     goals += 1;

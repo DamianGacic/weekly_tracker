@@ -10,6 +10,7 @@ import {
   goalSetCount,
   groupSets,
   lastSetOf,
+  liftGoalForWeek,
   setsByLift,
   type SetSpec,
 } from "@/lib/lifts";
@@ -84,7 +85,8 @@ export function LiftWeekEditor({
   const weekEnd = getWeekEnd(weekStart);
   const byLift = useMemo(() => setsByLift(weekSets), [weekSets]);
   const lastOf = (lift: Lift) => lastSetOf(allSets, lift.id, weekEnd);
-  const hasGoal = (lift: Lift) => showGoals && lift.goal.length > 0;
+  const goalOf = (lift: Lift) => liftGoalForWeek(lift, weekStart);
+  const hasGoal = (lift: Lift) => showGoals && goalOf(lift).length > 0;
 
   // Lifts with a goal first, then the rest; each part by name (`lifts` already is).
   const shown = lifts
@@ -117,7 +119,8 @@ export function LiftWeekEditor({
   /** Opens the exact-set dialog, starting from the last set, else the goal's hardest line. */
   function openDialog(lift: Lift) {
     const last = lastOf(lift);
-    const start = last ?? lift.goal[0] ?? null;
+    const anyGoalLine = lift.goals.flat()[0] ?? null;
+    const start = last ?? goalOf(lift)[0] ?? anyGoalLine;
     setDialog({ lift, initial: start && { weight: start.weight, reps: start.reps } });
     setDialogOpen(true);
   }
@@ -185,7 +188,7 @@ export function LiftWeekEditor({
             key={lift.id}
             lift={lift}
             sets={byLift.get(lift.id) ?? []}
-            goal={hasGoal(lift) ? lift.goal : []}
+            goal={hasGoal(lift) ? goalOf(lift) : []}
             last={lastOf(lift)}
             pending={pendingId === lift.id}
             onLog={(spec) => log(lift, spec)}
